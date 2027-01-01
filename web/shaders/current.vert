@@ -1,5 +1,7 @@
 attribute vec4 path;
 uniform float clock;
+uniform float assembly;
+varying vec3 streak;
 uniform vec2 scale;
 uniform float center;
 uniform float pixelSize;
@@ -46,6 +48,13 @@ void main(){
   opacity=mix(edge*(.27+speaking*.21+.36*beat),wisps,thinking)*softness;
   opacity*=.78+.22*cos(t*54.+clock*2.);
   illuminate(light,softness*mix(edge,1.,thinking));
+  streak=vec3(0.);
   flare=0.;
+  if(assembly<1.) {
+    float front = (assembly-.53)*2.85;
+    float wave = exp(-pow(abs(t-front)*9.,2.));
+    opacity *= smoothstep(t-.13,t+.24,front) * (1.+2.1*wave);
+    tint += wave*vec3(.25,.36,.28);
+  }
   gl_PointSize=pixelSize*(.45+.26*light.x+.18*light.y+.19*band+.26*softness+.18*beat+drift*.3*sparkle);
 }

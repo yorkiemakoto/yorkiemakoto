@@ -2,6 +2,7 @@ import {
   preparePortrait,
   newPose,
   animate,
+  advanceAssembly,
   newField,
   moveField,
   pressField,
@@ -9,7 +10,7 @@ import {
   sampleField,
 } from './echo.mjs';
 import { gpuPortrait } from './gpu.mjs';
-import { softwarePortrait, pointerLight } from './canvas.mjs';
+import { softwarePortrait, pointerLight, spark } from './canvas.mjs';
 
 const silentMotion = { level: 0, open: 0, round: 0, air: 0 };
 
@@ -88,9 +89,26 @@ export async function drawCore(readMotion) {
   let canvas = document.querySelector('#core');
   const stage = canvas.parentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const response = await fetch('/portrait.bin');
-  if (!response.ok) throw Error('数字人形象未能载入');
-  const points = preparePortrait(new Int16Array(await response.arrayBuffer()));
+  const lightCanvas = stage.querySelector('#pointerLight');
+  const start = performance.now();
+  let loading = 0;
+  function preview(ms) {
+    if (reduced.matches) return;
+    spark(lightCanvas, (ms - start) / 1000, 0);
+    loading = requestAnimationFrame(preview);
+  }
+  loading = requestAnimationFrame(preview);
+  let points;
+  try {
+    const response = await fetch('/portrait.bin');
+    if (!response.ok) throw Error('数字人形象未能载入');
+    points = preparePortrait(new Int16Array(await response.arrayBuffer()));
+  } catch (error) {
+    lightCanvas.hidden = true;
+    throw error;
+  } finally {
+    cancelAnimationFrame(loading);
+  }
   let draw,
     hardware = false,
     lost = false;
@@ -115,7 +133,8 @@ export async function drawCore(readMotion) {
     visible = true;
   const pose = newPose();
   const field = new PortraitField();
-  const drawLight = pointerLight(stage.querySelector('#pointerLight'));
+  const drawLight = pointerLight(lightCanvas);
+  let assembly = 0;
   field.bind(stage, reduced);
   const radius = (w, h) => Math.min(h * 0.129, w * 0.134);
   const center = -0.171;
@@ -143,7 +162,7 @@ export async function drawCore(readMotion) {
       schedule();
       return;
     }
-    const dt = Math.max(0, Math.min(0.1, (ms - last) / 1000));
+    const dt = last ? Math.max(0, Math.min(0.1, (ms - last) / 1000)) : 0;
     last = ms;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -158,8 +177,15 @@ export async function drawCore(readMotion) {
     field.sample(time, dt, w, h, r, center);
     const motion = talking && !still ? readMotion() : silentMotion;
     animate(pose, field, time, dt, still, state, document.activeElement?.id === 'message', motion.level);
-    draw({ w, h, d, r, center, time, motion, field, ...pose });
-    drawLight(field, time, w, h, d, r, center, pose.thinking, pose.speaking);
+    // Start on the first drawable frame. Never restart on resize, tab
+    // changes or context recovery. A fast first question takes priority.
+    assembly = advanceAssembly(assembly, dt, still, state);
+    draw({ w, h, d, r, center, time, assembly, motion, field, ...pose });
+    if (assembly < 0.54 && !field.focus[2] && !field.pulse[3]) {
+      spark(lightCanvas, (ms - start) / 1000, assembly);
+    } else {
+      drawLight(field, time, w, h, d, r, center, pose.thinking, pose.speaking);
+    }
     if (!still) schedule();
   }
   new MutationObserver(schedule).observe(stage, { attributes: true, attributeFilter: ['data-state'] });

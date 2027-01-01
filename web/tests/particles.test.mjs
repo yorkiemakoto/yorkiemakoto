@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { preparePortrait, sampleParticle } from '../dist/echo.mjs';
+import { preparePortrait, sampleParticle, advanceAssembly, newField, newPose, drawFallback } from '../dist/echo.mjs';
 const stride = 20;
 const bytes = fs.readFileSync(new URL('../dist/portrait.bin', import.meta.url));
 const points = preparePortrait(new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2));
@@ -82,4 +82,37 @@ test('the scan has distinct upper and lower lip paths and no internal shell in t
     if (travel < -0.12) lower++;
   }
   assert.ok(upper > 4 && lower > 4);
+});
+
+test('assembly uses visible frame time, accelerates for dialogue and stays settled', () => {
+  let t = 0;
+  for (let frame = 0; frame < 60; frame++) t = advanceAssembly(t, 1 / 60, false, 'idle');
+  assert.ok(Math.abs(t - 0.30) < 0.00001);
+  assert.ok(advanceAssembly(t, 4, false, 'idle') < 0.34);
+  assert.ok(advanceAssembly(t, 0.1, false, 'thinking') > 0.4);
+  for (let frame = 0; frame < 16; frame++) t = advanceAssembly(t, 1 / 60, false, 'speaking');
+  assert.equal(t, 1);
+  assert.equal(advanceAssembly(t, 0.1, false, 'idle'), 1);
+  assert.equal(advanceAssembly(0, 0, true, 'idle'), 1);
+});
+
+test('the opening cloud moves into place without a cut on the last frame', () => {
+  const scene = {
+    ...newPose(), field: newField(), motion: { level: 0, open: 0, round: 0, air: 0 },
+    w: 1000, h: 450, r: 58, center: -0.171, time: 1.3,
+  };
+  function frame(assembly) {
+    const pixels = [];
+    drawFallback(points, { ...scene, assembly }, (x, y, size, shade) => {
+      assert.ok(Number.isFinite(x + y + size + shade));
+      if (shade > 0) pixels.push([x, y, size, shade]);
+    });
+    return pixels;
+  }
+  const early = frame(0.25), middle = frame(0.6), final = frame(1);
+  assert.equal(frame(0).length, 0);
+  assert.ok(early.length > 10000 && final.length > 10000);
+  const far = pixels => pixels.filter(([x]) => Math.abs(x - 500) > 235).length;
+  assert.ok(far(early) > far(middle) + 1000);
+  assert.deepEqual(frame(0.99999), final);
 });

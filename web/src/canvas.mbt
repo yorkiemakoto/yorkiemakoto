@@ -8,6 +8,7 @@ pub(all) struct Scene {
   r : Double
   center : Double
   time : Double
+  assembly : Double
   yaw : Double
   pitch : Double
   thinking : Double
@@ -37,6 +38,11 @@ pub fn draw_fallback(
   let motion = scene.motion
   let time = scene.time
   let base = (scene.r * 0.031).max(0.98)
+  let t = scene.assembly
+  let spread = (0.495 * scene.w / scene.r).min(10.0)
+  let gathered = edge(0, 0.265, t)
+  let shrink = 1.0 - 0.42 * edge(0.12, 0.72, t)
+  let cool = 1.0 - edge(0.94, 1, t)
   for i = 0; i + 19 < points.length(); i = i + 20 {
     let nx = points[i + 4]
     let ny = points[i + 5]
@@ -76,9 +82,65 @@ pub fn draw_fallback(
     x += grain.x
     y += grain.y
     z += grain.z
-    let scale = 17.0 / (17.0 - ((z * cy - x * sy) * cx + y * sx))
-    let mut px = (x * cy + z * sy) * scale
-    let mut py = (y * cx - (z * cy - x * sy) * sx) * scale
+    let mut vx = x * cy + z * sy
+    let mut vy = y * cx - (z * cy - x * sy) * sx
+    let mut vz = (z * cy - x * sy) * cx + y * sx
+    let mut incoming = 0.0
+    let mut flash = 0.0
+    let mut reveal = 1.0
+    let mut arm = 1.0
+    // Same two 3D streams and landing times as portrait.vert. Blend before
+    // perspective division so the near arc sweeps across the foreground.
+    if t < 1.0 {
+      let ring = points[i + 16]
+      let rate = points[i + 17]
+      let lane = points[i + 18] * 5.0
+      let strand = @math.floor(lane) - 2.0
+      let dust = lane - @math.floor(lane) - 0.5
+      let width = 0.09 + 1.9 * seed * seed
+      let distance = @math.hypot(points[i].abs() - 0.57, points[i + 1] - 1.73)
+      let land = 0.47 +
+        0.27 * edge(0, 4.85, distance) +
+        0.235 * ring +
+        0.02 * seed
+      let start = rate * 57.0 % 1.0 * 0.13
+      reveal = edge(start, start + 0.135, t)
+      if reveal == 0.0 {
+        continue
+      }
+      let fly = edge(land - 0.43, land, t)
+      incoming = 1.0 - edge(land - 0.12, land, t)
+      let arrival = @math.exp(-square((t - land + 0.025) * 22))
+      let ignite = @math.exp(-square((distance - (t - 0.605) * 15) * 2.5)) *
+        edge(land - 0.08, land, t)
+      flash = cool * (0.35 * arrival + 0.25 * ignite)
+      if fly < 1 {
+        arm = if rate < 0.895 { -1.0 } else { 1.0 }
+        let radius = (0.10 + 0.89 * ring + 0.16 * dust * seed) * shrink
+        let angle = ring * 4.65 -
+          t * (5.7 + 2.4 * (1 - ring)) +
+          0.115 * strand +
+          dust * (width + 4.4 * (1 - gathered))
+        let u = arm * @math.cos(angle) * radius
+        let v = arm * @math.sin(angle) * radius
+        let orbit_y = 0.78 +
+          v * 2.45 +
+          u * 1.12 +
+          0.19 * strand +
+          1.55 * width * dust +
+          0.35 * @math.sin(2 * angle + t * 4) +
+          (1 - gathered) * (seed - 0.5) * 3.9
+        let arc = @math.sin(3.141593 * fly)
+        vx = u * spread * (1 - fly) + vx * fly
+        vy = orbit_y * (1 - fly) +
+          vy * fly +
+          arm * 1.35 * arc * @math.cos(angle)
+        vz = (v * 4.25 + width * dust) * (1 - fly) + vz * fly + 3.3 * arc * seed
+      }
+    }
+    let scale = 17.0 / (17.0 - vz)
+    let mut px = vx * scale
+    let mut py = vy * scale
     let mut energy = 0.0
     if focus[2] > 0 || pulse[3] > 0 {
       let dx = px - focus[0]
@@ -124,12 +186,31 @@ pub fn draw_fallback(
       (0.81 + 0.20 * grain.packet + 0.17 * glint) *
       (1.0 - 0.6 * points[i + 14]) +
       points[i + 15] * 0.55 * (1.0 - scene.blink)
-    let intensity = skin * (1.0 - grain.airborne) +
+    let mut intensity = skin * (1.0 - grain.airborne) +
       grain.airborne * (0.16 + 0.43 * glint) * fade
-    let size = base * (0.7 + 0.37 * seed + 0.35 * glint - 0.19 * grain.airborne)
-    let blue = energy > 0.1 ||
+    let mut size = base *
+      (0.7 + 0.37 * seed + 0.35 * glint - 0.19 * grain.airborne)
+    let mut blue = energy > 0.1 ||
       glint > 0.82 ||
       (scene.speaking > 0.4 && scan < 0.4)
+    if t < 1.0 {
+      let gem = edge(0.91, 0.995, seed)
+      let thread = 1.0 - edge(0.08, 0.36, seed)
+      let density = (
+          0.115 + 0.135 * points[i + 16] + 0.45 * gem + 0.43 * thread
+        ) *
+        (0.76 + 0.24 * @math.sin(seed * 132 + t * 17))
+      intensity = (intensity * (1 - incoming) + density * incoming) * reveal +
+        flash * fade
+      size = size * (1 - incoming) +
+        incoming *
+        base *
+        (0.5 + 0.45 * seed + 0.35 * thread + 0.65 * gem) *
+        scale
+      if incoming > 0.5 {
+        blue = arm < 0
+      }
+    }
     pixel(
       scene.w / 2 + px * scene.r,
       middle - py * scene.r,

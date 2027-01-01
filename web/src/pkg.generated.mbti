@@ -2,6 +2,8 @@
 package "yorkiemakoto/echo/src"
 
 // Values
+pub fn advance_assembly(Double, Double, Bool, String) -> Double
+
 pub fn analyse(AudioBuffer, String) -> Clip?
 
 pub fn animate(Pose, Field, Double, Double, Bool, String, Bool, Double) -> Unit
@@ -138,6 +140,7 @@ pub(all) struct Scene {
   r : Double
   center : Double
   time : Double
+  assembly : Double
   yaw : Double
   pitch : Double
   thinking : Double

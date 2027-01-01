@@ -1,5 +1,43 @@
 import { drawFallback, smoothEdge } from './echo.mjs';
 
+// A lightweight seed while the scan is in flight. Keep its clock running
+// into the first orbit so a slow download never cuts to a different scene.
+export function spark(canvas, time, progress) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  canvas.hidden = false;
+  const w = canvas.clientWidth, h = canvas.clientHeight, d = Math.min(2, devicePixelRatio);
+  if (canvas.width !== Math.round(w * d) || canvas.height !== Math.round(h * d)) {
+    canvas.width = Math.round(w * d);
+    canvas.height = Math.round(h * d);
+  }
+  const r = Math.min(h * .129, w * .134);
+  const fade = smoothEdge(0, .25, time) * (1 - smoothEdge(.18, .54, progress));
+  ctx.save();
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  ctx.translate(w / 2, h * .5855 - r * .78);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = fade;
+  const size = r * (1.04 + .17 * Math.sin(4 * time) + 1.5 * progress);
+  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
+  halo.addColorStop(0, '#d8fbff');
+  halo.addColorStop(.046, '#80cfffaa');
+  halo.addColorStop(.27, '#6977ff37');
+  halo.addColorStop(1, '#6740ff00');
+  ctx.fillStyle = halo;
+  ctx.fillRect(-size, -size, 2 * size, 2 * size);
+  for (let i = 0; i < 380; i++) {
+    const f = (i * .618034 + time * .21) % 1;
+    const a = Math.PI * (i % 2) + time * 1.9 - f * 4.25 + .28 * Math.sin(i * 1.41);
+    const distance = (.1 + 1.9 * f * f) * r * (1 + progress * 2);
+    ctx.fillStyle = i % 2 ? '#88eaff' : '#c4adff';
+    ctx.globalAlpha = fade * f * (1 - f) * 3.2;
+    ctx.fillRect(distance * Math.cos(a), distance * (.47 * Math.sin(a) - .13 * Math.cos(a)), 1.3, 1.3);
+  }
+  ctx.restore();
+}
+
 export function softwarePortrait(canvas, points) {
   const ctx = canvas.getContext('2d');
   const shades = (blue) =>

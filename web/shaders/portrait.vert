@@ -7,6 +7,8 @@ uniform vec2 scale;
 uniform vec2 rotation;
 uniform float center;
 uniform float clock;
+uniform float assembly;
+varying vec3 streak;
 uniform float pixelSize;
 uniform vec4 sound;
 uniform vec3 expression;
@@ -21,6 +23,31 @@ float bell(float x) {return exp(-x*x);}
 float crest(float radius) {
   vec4 distanceToRing = (waves-vec4(radius)) * 2.9;
   return dot(exp(-distanceToRing*distanceToRing),vec4(.88,.63,.47,.35));
+}
+
+// Two coiling streams, each split into narrow strands. Radius controls
+// angular lead and depth, so foreground grains travel faster in projection.
+vec3 formation(vec3 target, float t, float land, float spread, float side) {
+  float seed=point.w;
+  float ring=kinetics.x;
+  float strand=floor(kinetics.z*5.)-2.;
+  float dust=kinetics.z*5.-floor(kinetics.z*5.)-.5;
+  float gather=smoothstep(.0,.265,t);
+  float width=.09+1.9*seed*seed;
+  float fly=smoothstep(land-.43,land,t);
+  float radius=(.1+.89*ring+.16*dust*seed)*(1.-.42*smoothstep(.12,.72,t));
+  float theta=ring*4.65-t*(5.7+2.4*(1.-ring))+.115*strand;
+  theta+=dust*(width+4.4*(1.-gather));
+  float u=side*cos(theta)*radius;
+  float v=side*sin(theta)*radius;
+  float x=u*spread;
+  float y=.78+v*2.45+u*1.12+.19*strand+1.55*width*dust;
+  y+=.35*sin(2.*theta+t*4.)+(1.-gather)*(seed-.5)*3.9;
+  vec3 orbit=vec3(x,y,v*4.25+width*dust);
+  vec3 position=mix(orbit,target,fly);
+  position.z+=3.3*sin(3.141593*fly)*seed;
+  position.y+=side*1.35*sin(3.141593*fly)*cos(theta);
+  return position;
 }
 
 void main() {
@@ -94,6 +121,20 @@ void main() {
   // The neck follows the head while the shoulders stay planted.
   vec3 v = mix(p,rx*ry*p,smoothstep(-2.4,-.46,p.y));
   n = rx*ry*n;
+  streak=vec3(0.);
+  float incoming=0., arrival=0., ignite=0.;
+  float arm=kinetics.y<.895?-1.:1.;
+  float land=0., spread=0.;
+  vec3 target=v;
+  if (assembly<1.) {
+    float range=length(vec2(abs(point.x)-.57,point.y-1.73));
+    land=.47+.27*smoothstep(.0,4.85,range)+.235*kinetics.x+.02*seed;
+    incoming=1.-smoothstep(land-.12,land,assembly);
+    arrival=bell((assembly-land+.025)*22.);
+    ignite=bell((range-(assembly-.605)*15.)*2.5)*smoothstep(land-.08,land,assembly);
+    spread=min(10.,.99/scale.x);
+    v=formation(target,assembly,land,spread,arm);
+  }
   float perspective=17./(17.-v.z);
   vec2 projected=v.xy*perspective;
   float protect=max(eyes.y,mouth.y);
@@ -138,4 +179,29 @@ void main() {
   opacity=mix(opacity,(.13+.24*glimmer)*face*mask,mote)+.24*flare*face*mask;
   illuminate(light,face*mask*(.78+.22*movement)*(1.-.62*protect));
   gl_PointSize=pixelSize*perspective*(.64+.16*light.y+.44*seed+rim*.16+.1*eyeLight+.23*glimmer-mote*.21+.09*voiceWave)*(1.+1.9*flare);
+
+  if (assembly<1.) {
+    float start=fract(kinetics.y*57.)*.13;
+    float reveal=smoothstep(start,start+.135,assembly);
+    float gem=smoothstep(.91,.995,seed);
+    float thread=1.-smoothstep(.08,.36,seed);
+    vec3 ice=vec3(.29,.79,1.), violet=vec3(.69,.4,1.);
+    vec3 hue=mix(ice,violet,.5+.5*arm);
+    float flash=(.35*arrival+.25*ignite)*(1.-smoothstep(.94,1.,assembly));
+    tint=mix(tint,hue+.31*gem+vec3(.21,.20,.10)*thread,incoming)+flash*vec3(.63,1.,1.);
+    float density=(.115+.135*kinetics.x+.45*gem+.43*thread)*(.76+.24*sin(seed*132.+assembly*17.));
+    opacity=mix(opacity,density,incoming)*reveal + flash*face*mask;
+    flare=mix(flare,.67*gem,incoming)+.26*arrival;
+    gl_PointSize=mix(gl_PointSize,pixelSize*(.52+.43*seed+.34*thread+gem*.6)*perspective,incoming);
+    if(incoming>.01 && seed>.91) {
+      vec3 prev=formation(target,max(0.,assembly-.007),land,spread,arm);
+      vec2 delta=(v.xy*perspective-prev.xy*17./(17.-prev.z))*vec2(1.,-1.);
+      float distance=length(delta);
+      float stretch=min(7.,distance*13.)*incoming*gem;
+      if (stretch>.02) {
+        streak=vec3(delta/distance,1.+stretch);
+        gl_PointSize*=1.+stretch;
+      }
+    }
+  }
 }

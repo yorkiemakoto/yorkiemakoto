@@ -24,6 +24,7 @@ function particleProgram(gl, vertex, attributes, data) {
     'scale',
     'rotation',
     'clock',
+    'assembly',
     'pixelSize',
     'expression',
     'waves',
@@ -47,6 +48,7 @@ function particleProgram(gl, vertex, attributes, data) {
     gl.uniform2f(u.scale, (2 * r) / w, (2 * r) / h);
     gl.uniform1f(u.center, center);
     gl.uniform1f(u.clock, time);
+    gl.uniform1f(u.assembly, state.assembly ?? 1);
     gl.uniform1f(u.pixelSize, Math.max(1.65, r * 0.047) * d);
     gl.uniform3f(u.expression, thinking, speaking, blink);
     gl.uniform4fv(u.waves, waves);

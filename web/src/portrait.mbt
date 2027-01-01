@@ -203,3 +203,22 @@ pub fn sample_particle(
   out.airborne = edge(0.032, 0.4, jump)
   out.packet = packet
 }
+
+///|
+#export_name("advanceAssembly")
+pub fn advance_assembly(
+  progress : Double,
+  dt : Double,
+  still : Bool,
+  state : String,
+) -> Double {
+  if still || progress >= 1 {
+    return 1
+  }
+  let speed = match state {
+    "speaking" => 2.8
+    "thinking" | "writing" => 1.1
+    _ => 0.30
+  }
+  (progress + dt.max(0.0).min(0.1) * speed).min(1.0)
+}
