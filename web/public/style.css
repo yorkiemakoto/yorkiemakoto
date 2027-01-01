@@ -345,8 +345,7 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
   box-shadow:0 18px 60px #0006;color:#eeecfa;margin:0;padding:20px;
   width:min(295px,100vw - 2 * var(--edge));line-height:1.75;
 }
-#about p {color:#c3bfd7;font-size:13px;margin:7px 0 12px}
-#about small {font:12px var(--sans);color:#a8a4c2}
+#about p {color:#c3bfd7;font-size:13px;margin:7px 0 0}
 [data-public] main {
   background:radial-gradient(ellipse 47% 52% at 50% 40%,#231c4244,transparent),
     radial-gradient(ellipse 46% 16% at 50% 103%,#423c8824,transparent);

@@ -1,4 +1,4 @@
-import { route, reply, prompt, reserve } from './_build/js/release/build/src/src.js';
+import { route, reply, prompt } from './_build/js/release/build/src/src.js';
 
 const model = 'deepseek-flash';
 const maxTokens = 384;
@@ -30,7 +30,7 @@ async function input(request) {
   return JSON.parse(json + decoder.decode());
 }
 
-// Only the daily pseudonym and counters reach D1. A signed turn stays in the tab.
+// Bind signed turns to this network and day in memory, without storing visitor data.
 async function visitor(request, secret) {
   const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
   const key = await crypto.subtle.importKey('raw', utf8.encode(secret),
@@ -41,7 +41,6 @@ async function visitor(request, secret) {
   const actor = await sign(bytes(day, request.headers.get('CF-Connecting-IP') || 'local'));
   const ticket = (q, a, kind) => bytes(actor, kind, q, a);
   return {
-    actor, day,
     issue: (q, a, kind = model) => sign(ticket(q, a, kind)),
     async valid(turn, action) {
       const clip = action === 'speech' && turn?.model === 'speech';
@@ -52,23 +51,6 @@ async function visitor(request, secret) {
       return crypto.subtle.verify('HMAC', key, sig, ticket(turn.question, turn.answer, turn.model));
     },
   };
-}
-
-async function charge(db, { day, actor }, speech, amount) {
-  const upsert = db.prepare(`INSERT INTO daily(day,actor,chats,speech,micro_cny)
-    VALUES (?,?,?,?,?) ON CONFLICT(day,actor) DO UPDATE SET
-    chats=chats+excluded.chats, speech=speech+excluded.speech,
-    micro_cny=micro_cny+excluded.micro_cny`);
-  const batch = [upsert.bind(day, actor, speech ? 0 : 1, speech ? 1 : 0, 0)];
-  if (amount) batch.push(upsert.bind(day, 'site', 0, 0, amount));
-  batch.push(db.prepare('DELETE FROM daily WHERE day < ?').bind(day));
-  try {
-    await db.batch(batch);
-    return true;
-  } catch (e) {
-    if (/CHECK constraint failed/i.test(e.message)) return false;
-    throw e;
-  }
 }
 
 function deepseek(path, token, body) {
@@ -148,10 +130,8 @@ async function handle(request, env) {
   if (!env.PRIVACY_KEY) return error(503, '服务正在启动');
   const user = await visitor(request, env.PRIVACY_KEY);
   const prev = await user.valid(data.previous, action) ? data.previous : null;
-  const limit = error(429, '今日额度已用完，明天再聊吧（北京时间零点刷新）');
   if (action === 'speech') {
     if (!token || !prev?.answer.includes(text)) return error(403, '只能朗读本轮回复');
-    if (!await charge(env.DB, user, true, reserve(true, text.length, 0))) return limit;
     const audio = await deepseek('v1/tools/tts', token, JSON.stringify({
       text, voice_id: 'tide', format: 'pcm', filter_markdown: true,
     }));
@@ -164,7 +144,6 @@ async function handle(request, env) {
   if (!record) return error(503, '公开资料正在更新');
   const profile = JSON.parse(record.body);
   if (!token) {
-    if (!await charge(env.DB, user, false, 0)) return limit;
     return stream([JSON.stringify({ delta: reply(profile, text) }),
       JSON.stringify({ done: true, model: 'local', revision: record.version }), ''].join('\n'));
   }
@@ -174,9 +153,6 @@ async function handle(request, env) {
   messages.push({ role: 'user', content: text });
   const body = JSON.stringify({ model, messages, max_tokens: maxTokens, stream: true,
     thinking: { type: 'disabled' } });
-  if (!await charge(env.DB, user, false, reserve(false, utf8.encode(body).length, maxTokens))) {
-    return limit;
-  }
   const res = await deepseek('chat/completions', token, body);
   if (!res.ok || !res.body) return error(502, '暂时没法回答，请稍后再试');
   return output(generate(res.body, user, text));

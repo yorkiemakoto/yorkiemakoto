@@ -6,12 +6,6 @@ test "only expose the public routes" {
 }
 
 ///|
-test "reserve full output and list-price speech before a call" {
-  assert_eq(reserve(true, 100, 0), 30000)
-  assert_eq(reserve(false, 1000, 384), 6096)
-}
-
-///|
 test "use current topic first and keep unrelated facts out of the prompt" {
   let p : Profile = {
     soul: "身份",

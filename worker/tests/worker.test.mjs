@@ -15,22 +15,7 @@ function fixture(cloud = false) {
   const env = {
     PRIVACY_KEY: 'test',
     DEEPSEEK_API_KEY: cloud ? 'test' : undefined,
-    DB: {
-      prepare(sql) {
-        const stmt = db.prepare(sql);
-        return { bind: (...args) => () => stmt.run(...args), first: () => stmt.get() };
-      },
-      batch(operations) {
-        db.exec('BEGIN');
-        try {
-          operations.forEach(op => op());
-          db.exec('COMMIT');
-        } catch (e) {
-          db.exec('ROLLBACK');
-          throw e;
-        }
-      },
-    },
+    DB: { prepare: sql => ({ first: () => db.prepare(sql).get() }) },
   };
   const request = (path, data, ip = '192.0.2.1', from = origin) =>
     worker.fetch(new Request(origin + path, data ? {
@@ -52,23 +37,39 @@ test('only the public routes are served and requests are bounded', async () => {
   assert.equal((await (await request('/api/state')).json()).tts, false);
 });
 
-test('no-key mode uses public replies and an atomic daily limit, without retaining text or IPs', async () => {
+test('preset replies work past ten requests without a usage table', async () => {
   const { db, request } = fixture();
-  const requests = await Promise.all(Array.from({ length: 11 }, () => request(ask, { text: 'MoonBit-secret' })));
-  assert.equal(requests.filter(r => r.status === 200).length, 10);
-  assert.equal(requests.filter(r => r.status === 429).length, 1);
-  assert.match(await requests.find(r => r.ok).text(), /MoonBit/);
-  assert.equal((await request(ask, { text: 'a' }, '192.0.2.2')).status, 200);
-  const rows = db.prepare('SELECT * FROM daily').all();
-  assert.equal(rows.length, 2);
-  assert.doesNotMatch(JSON.stringify(rows), /192\.0\.2|secret/);
+  db.exec('DROP TABLE daily');
+  const responses = await Promise.all(Array.from({ length: 12 }, () => request(ask, { text: 'MoonBit' })));
+  for (const response of responses) {
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /MoonBit/);
+  }
 });
 
-test('site budget exhaustion rolls back the visitor counter before upstream fetch', async () => {
+test('existing daily totals cannot block or count chat and speech', async (t) => {
   const { db, request } = fixture(true);
   db.exec("INSERT INTO daily VALUES(date('now','+8 hours'),'site',0,0,3000000)");
-  assert.equal((await request(ask, { text: '你好' })).status, 429);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM daily').get().n, 1);
+  const before = db.prepare('SELECT * FROM daily').all();
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (url.endsWith('/tts')) return new Response(new Uint8Array([0, 0]));
+    return new Response('data: {"choices":[{"delta":{"content":"你好"}}]}\n\ndata: [DONE]\n\n');
+  });
+  const question = '嗨';
+  let previous;
+  for (let i = 0; i < 12; i++) {
+    const res = await request(ask, { text: question });
+    assert.equal(res.status, 200);
+    const done = JSON.parse((await res.text()).trim().split('\n').at(-1));
+    assert.ok(done.done);
+    previous = { ...done, question, answer: '你好' };
+  }
+  for (let i = 0; i < 42; i++) {
+    const res = await request('/api/speech', { text: '你好', previous });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'audio/pcm');
+  }
+  assert.deepEqual(db.prepare('SELECT * FROM daily').all(), before);
 });
 
 test('split UTF-8 SSE, signed context and speech of an approved clip only', async (t) => {
