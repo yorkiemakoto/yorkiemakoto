@@ -2,6 +2,8 @@
 
 本机运行的中文对话与记忆服务。后端使用 Python 3.9+ 标准库和 SQLite，前端使用 MoonBit 编译为浏览器 ES 模块。运行前请安装 MoonBit SDK，无需安装 npm 包。
 
+[体验公开版](https://yorkie-echo.echo-public.workers.dev/) · [Cloudflare 部署和资料更新](cloudflare.md)
+
 ## Run locally
 
 Install Python 3.9+ and the [MoonBit SDK](https://www.moonbitlang.com/download/), then run the commands below. The launcher builds the browser client before starting the local server. Open [Echo](http://127.0.0.1:8765), then choose **记住一件事** to add your first memory. You can search locally without a key. For conversation and speech, enter your own DeepSeek API key in **模型设置**.
