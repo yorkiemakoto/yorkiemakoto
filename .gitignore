@@ -1,0 +1,52 @@
+# Desktop, editor and runtime files
+.DS_Store
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.wrangler/
+*.log
+*.tmp
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.key
+*.pem
+*.p12
+*.pfx
+*.local
+secrets/
+
+# Private archives, journal exports and generated persona files
+*.db
+*.db-*
+*.sqlite*
+*.zip
+*.jsonl
+*.ndjson
+*.bak
+SOUL.md
+VOICE.md
+LIFE.md
+profile.md
+profile.json
+pending.json
+manifest.json
+data/
+private/
+exports/
+backups/
+echo-life/
+agent/
+sources/
+sessions/
+
+# Local integrations and their operating instructions
+/ORCA_DAILY.md
+/orca_daily.py
+/test_orca_daily.py
