@@ -67,7 +67,7 @@ export class AudioDevice {
     const res = await fetch('/api/speech', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, previous: this.previous }),
       signal,
     });
     if (!res.ok) throw Error((await res.json()).error || '合成失败，可以重播');

@@ -58,3 +58,10 @@ sessions/
 /web/coverage/
 /web/test-results/
 /web/dist/
+
+# Generated Worker bundles and account-specific bindings
+/worker/_build/
+/worker/.moon/
+/worker/.mooncakes/
+/worker/dist/
+/worker/wrangler.jsonc

@@ -16,3 +16,17 @@ test: web
 
 fmt:
 	cd web && "$(MOON)" fmt
+
+.PHONY: worker test-worker deploy publish-profile
+worker:
+	$(PYTHON) -m tools.cloud build
+
+test-worker: worker
+	cd worker && "$(MOON)" test --target js
+	node --test worker/tests/*.test.mjs
+
+deploy: test-worker
+	$(PYTHON) -m tools.cloud deploy
+
+publish-profile:
+	$(PYTHON) -m tools.cloud publish-profile

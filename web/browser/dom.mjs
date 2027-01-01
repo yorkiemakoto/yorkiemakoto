@@ -11,7 +11,7 @@ let timer,
   current = -1;
 
 export function toast(message) {
-  ($('modal').open ? $('modal') : document.body).append($('toast'));
+  ($('modal')?.open ? $('modal') : document.body).append($('toast'));
   $('toast').textContent = message;
   $('toast').hidden = false;
   clearTimeout(timer);
@@ -86,7 +86,7 @@ export const browser = {
   dialog(title, html) {
     $('modalTitle').textContent = title;
     $('modalBody').innerHTML = html;
-    if (!$('modal').open) $('modal').showModal();
+    if (!$('modal')?.open) $('modal').showModal();
   },
   caption(words) {
     current = -1;
@@ -156,7 +156,7 @@ export const browser = {
     });
     document.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape' && !$('modal').open) dispatch('escape', '', '');
+      if (e.key === 'Escape' && !$('modal')?.open) dispatch('escape', '', '');
       if (e.target.id === 'message' && e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         $('composer').requestSubmit();
@@ -169,7 +169,7 @@ export const browser = {
       e.currentTarget.style.setProperty('--light-x', Math.round(e.clientX - box.left) + 'px');
       e.currentTarget.style.setProperty('--light-y', Math.round(e.clientY - box.top) + 'px');
     });
-    for (const id of ['file', 'zip'])
+    for (const id of ['file', 'zip'].filter($))
       $(id).onchange = async (e) => {
         const f = e.target.files[0];
         e.target.value = '';

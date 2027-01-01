@@ -1,0 +1,47 @@
+name: Public Echo
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - 'web/**'
+      - 'tools/cloud.py'
+      - 'tools/build_web.py'
+      - 'Makefile'
+      - '.github/workflows/public.yml'
+
+permissions:
+  contents: read
+
+concurrency: echo-production
+
+jobs:
+  publish:
+    if: github.repository == 'yorkiemakoto/yorkiemakoto' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install build tools
+        if: vars.ECHO_AUTO_DEPLOY == 'true'
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+          npm ci --prefix worker
+      - name: Test public edition
+        if: vars.ECHO_AUTO_DEPLOY == 'true'
+        run: make test-worker
+      - name: Deploy reviewed profile and Worker
+        if: vars.ECHO_AUTO_DEPLOY == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python3 -m tools.cloud deploy
+      - name: Verify the public site from an external network
+        run: python3 -m tools.check_public

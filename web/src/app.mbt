@@ -39,6 +39,7 @@ priv enum Page {
 ///|
 priv struct App {
   ui : Browser
+  device : Device
   voice : Playback
   mut state : Snapshot
   mut refresh_id : Int32
@@ -77,6 +78,26 @@ fn App::refresh(self : App, done : () -> Unit) -> Unit {
 
 ///|
 fn App::render(self : App) -> Unit {
+  if public_site() {
+    content(
+      "mode",
+      if self.state.connected {
+        "DeepSeek"
+      } else {
+        "预设问答"
+      },
+    )
+    content(
+      "notice",
+      if self.state.connected {
+        "对话由 DeepSeek 处理，请勿输入隐私信息"
+      } else {
+        "试试问我关于 Echo、粒子或 MoonBit 的问题"
+      },
+    )
+    self.chat()
+    return
+  }
   let (key, name) = match self.page {
     Chat => ("chat", "对话")
     Memories => ("mem", "记忆档案")
@@ -125,6 +146,9 @@ fn App::navigate(self : App, page : Page) -> Unit {
 
 ///|
 fn App::action(self : App, key : String, arg : String) -> Unit {
+  if public_site() && key != "pause" && key != "replay" {
+    return
+  }
   let v = self.voice
   match key {
     "menu" => self.ui.menu(true)
@@ -149,8 +173,10 @@ fn App::action(self : App, key : String, arg : String) -> Unit {
     }
     "replay" =>
       if self.turn.replayable {
-        self.enabled = true
-        save_preference(true)
+        if !public_site() {
+          self.enabled = true
+          save_preference(true)
+        }
         (v.replay)(self.turn.answer)
         self.chat()
       }
@@ -204,7 +230,8 @@ fn App::dispatch(
       match key {
         "composer" => {
           let message = value("message").trim().to_owned()
-          if !self.turn.busy &&
+          if !public_site() &&
+            !self.turn.busy &&
             self.turn.question != "" &&
             (message == "记住这件事" || message == "记住这段") {
             self.intake(self.turn.question, "本人对话")
@@ -235,7 +262,7 @@ fn App::dispatch(
       self.ui.toast("已校验 \{key} 个事件")
     }
     "escape" =>
-      if visible("side") {
+      if !public_site() && visible("side") {
         self.ui.menu(false)
       } else if self.page == Chat && self.playing() {
         self.stop()
@@ -265,6 +292,7 @@ pub fn mount(ui : Browser, device : Device) -> Playback {
   })
   let app : App = {
     ui,
+    device,
     voice,
     state: {
       sources: [],
@@ -279,7 +307,7 @@ pub fn mount(ui : Browser, device : Device) -> Playback {
     limit: 50,
     material: "",
     editing: None,
-    enabled: preference(),
+    enabled: !public_site() && preference(),
     turn: conversation(),
   }
   update = fn() { app.chat() }

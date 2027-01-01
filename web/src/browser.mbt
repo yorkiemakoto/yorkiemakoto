@@ -189,3 +189,11 @@ extern "js" fn escape(text : String) -> String =
 ///|
 extern "js" fn preview(text : String, count : Int32) -> String =
   #| (s,n) => s.slice(0,n)
+
+///|
+extern "js" fn public_site() -> Bool =
+  #| () => document.documentElement.hasAttribute('data-public')
+
+///|
+extern "js" fn Device::authorize(self : Device, turn : String) -> Unit =
+  #| (d,s) => { d.previous = JSON.parse(s) }

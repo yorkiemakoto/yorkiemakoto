@@ -103,7 +103,7 @@ fn App::chat(self : App) -> Unit {
   }
   content("presenceText", label)
   attr("hero", "data-state", phase)
-  hide("voice", !self.state.tts)
+  hide("voice", public_site() || !self.state.tts)
   if get_attr("voice", "data-enabled") != self.enabled.to_string() {
     attr("voice", "data-enabled", self.enabled.to_string())
     attr("voice", "aria-pressed", self.enabled.to_string())
@@ -162,6 +162,9 @@ fn App::clear_turn(self : App) -> Unit {
   self.turn.question = ""
   self.turn.answer = ""
   self.turn.previous = @json.null
+  if public_site() {
+    self.device.authorize("null")
+  }
   self.turn.replayable = false
   set_value("message", "")
   (self.voice.reset)(true)
@@ -211,6 +214,9 @@ fn App::packet(self : App, line : StringView) -> Unit {
         "answer": t.answer,
         "model": model,
         "revision": revision,
+      }
+      if public_site() {
+        self.device.authorize(t.previous.stringify())
       }
       t.replayable = model != "local"
       t.busy = false

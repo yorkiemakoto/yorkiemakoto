@@ -1,0 +1,82 @@
+<!doctype html>
+<html data-public lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#080910" />
+    <link rel="icon" href="/mark.svg" />
+    <title>Echo · 和 Yorkie 的数字分身聊聊</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/boot.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="wordmark">
+          <span class="echoMark" aria-hidden="true">
+            <i></i>
+            <i></i>
+            <i></i>
+          </span>
+          Echo
+          <strong>数字分身</strong>
+        </div>
+        <a href="https://github.com/yorkiemakoto/yorkiemakoto" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </header>
+      <div class="frame">
+        <section id="chatPage">
+          <div class="stage" id="hero">
+            <canvas id="core" aria-label="Yorkie 的三维粒子化身"></canvas>
+            <canvas id="pointerLight" aria-hidden="true" hidden></canvas>
+          </div>
+          <div class="conversation">
+            <div class="presence" role="status">
+              <span class="wave" aria-hidden="true">
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+              </span>
+              <span id="presenceText">在线</span>
+            </div>
+            <h1 id="greeting">你好，我是 <span>Yorkie</span>。</h1>
+            <div id="asked" hidden>
+              <span>你</span>
+              <p id="question" tabindex="0"></p>
+            </div>
+            <div class="captionFrame">
+              <div id="stream" role="status" aria-label="当前回应" aria-live="polite" tabindex="0"></div>
+              <canvas id="captionDust" aria-hidden="true" hidden></canvas>
+            </div>
+            <form id="composer">
+              <textarea
+                id="message"
+                rows="1"
+                maxlength="600"
+                aria-label="对话消息"
+                placeholder="为什么想做另一个自己？"
+              ></textarea>
+              <button id="send" aria-label="发送消息" aria-keyshortcuts="Enter">
+                <i data-i="arrow"></i>
+              </button>
+            </form>
+            <div class="footTools">
+              <span id="mode">连接中</span>
+              <div class="voiceControls">
+                <button id="voice" hidden></button>
+                <button id="pause" hidden>暂停</button>
+                <button id="replay" hidden><i data-i="play"></i>朗读</button>
+              </div>
+              <span>每个 IP 每天 10 问</span>
+            </div>
+            <div id="notice" role="status">请勿输入隐私信息</div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
