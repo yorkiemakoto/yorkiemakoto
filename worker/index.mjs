@@ -72,7 +72,9 @@ async function charge(db, { day, actor }, speech, amount) {
 
 function deepseek(path, token, body) {
   return fetch('https://api.deepseek.com/' + path, {
-    method: 'POST', redirect: 'error', body, signal: AbortSignal.timeout(45000),
+    // Older Workers reject redirect: 'error' before sending the request.
+    // Return 3xx to the existing !ok checks, never forward the bearer token.
+    method: 'POST', redirect: 'manual', body, signal: AbortSignal.timeout(45000),
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
   });
 }
