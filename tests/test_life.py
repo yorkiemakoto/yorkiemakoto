@@ -86,6 +86,20 @@ class LifeCycle(unittest.TestCase):
     def add(self,key,text,access):
         self.api("sources",dict(id=key,text=text,title=key,access=access,type="owner"))
 
+    def test_moonbit_client_assets(self):
+        with urlopen(self.url + "/", timeout=4) as response:
+            html = response.read().decode()
+            self.assertIn('type="module"', html)
+            self.assertIn('/boot.mjs', html)
+        for asset in ("echo", "boot", "dom", "audio", "renderer", "gpu", "canvas", "shaders"):
+            with urlopen(self.url + "/" + asset + ".mjs", timeout=4) as response:
+                self.assertEqual(response.headers.get_content_type(), "text/javascript")
+                self.assertIn(b"export" if asset != "boot" else b"mount", response.read())
+        for path in ("src/chat.mbt", "backend/server.py", "web/moon.mod", "app.js", "voice.js"):
+            with self.assertRaises(HTTPError) as error:
+                urlopen(self.url + "/" + path, timeout=4)
+            self.assertEqual(error.exception.code, 404)
+
     def test_fresh_checkout_has_no_personal_data(self):
         state = self.api("state")
         self.assertEqual((state["sources"],state["memories"],state["jobs"]), ([],[],0))
@@ -179,8 +193,8 @@ class LifeCycle(unittest.TestCase):
 
 class PersonaFiles(unittest.TestCase):
     def test_import_requires_matching_profile(self):
-        import life
-        from import_answers import import_publication
+        from backend import life
+        from tools.import_answers import import_publication
         from unittest.mock import patch
         profile = "https://www.zhihu.com/people/example"
         record = dict(author=profile,title="示例",text="样本文本",
@@ -198,8 +212,8 @@ class PersonaFiles(unittest.TestCase):
                 self.assertEqual(import_publication(c,record),"zhihu-answer-456")
 
     def test_evidence_revision_visibility_and_restore(self):
-        import agent
-        import life
+        from backend import agent
+        from backend import life
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as temp, patch.object(life,"DATA",Path(temp)/"original"):
             life.init()

@@ -147,7 +147,7 @@ def archive(c):
     files = {"sources/" + k + ".txt": s["text"].encode() for k, s in sources.items()}
     events = [dict(seq=r["seq"], event_id=r["id"], branch_id=r["branch"], recorded_at=r["stamp"],
                    type=r["kind"], payload=json.loads(r["payload"])) for r in c.execute("SELECT * FROM events ORDER BY seq")]
-    import agent
+    from backend import agent
     files.update({"agent/"+name:body.encode() for name,body in agent.documents(c).items()})
     files["agent/profile.json"] = dump(agent.get_cache(c)).encode()
     files["pending.json"] = dump([r[0] for r in c.execute("SELECT source FROM jobs")]).encode()
@@ -228,7 +228,7 @@ def restore(c, raw):
             c.execute("INSERT OR IGNORE INTO jobs(source) VALUES(?)", (key,))
     cache = json.loads(files.get("agent/profile.json", b"{}"))
     if cache and len(current) <= len(rows):
-        import agent
+        from backend import agent
         if cache.get("digest") == agent.signature(agent.inputs(c, True)):
             cards = cache.get("cards")
             if not isinstance(cards,list) or not all(isinstance(card,dict) and card.get("file") in agent.CHAPTERS

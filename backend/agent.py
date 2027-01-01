@@ -7,7 +7,7 @@ import re
 import threading
 from datetime import datetime, timedelta, timezone
 
-import life
+from backend import life
 
 CHAPTERS = {"SOUL.md": "我怎样做选择", "VOICE.md": "我怎样说话", "LIFE.md": "我走过的路"}
 FILE_LOCK = threading.Lock()

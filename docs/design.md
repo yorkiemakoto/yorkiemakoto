@@ -1,8 +1,12 @@
 # 个人数字生命设计方案
 
-## 当前实现 v0.2
+## 当前实现
 
-数字分身以 SOUL.md、VOICE.md、LIFE.md 作为角色上下文，从当前话题决定需要的记忆片段。页面仅保留眼前的一次交流，不建立持久会话。人格提炼、渲染与迁移见 [使用指南](guide.md)。以下为 v0.1 初始方案，其中的历史会话、答复追踪与引用交互已由 v0.2 替代。
+数字分身以 SOUL.md、VOICE.md、LIFE.md 作为角色上下文，从当前话题决定需要的记忆片段。页面仅保留眼前的一次交流，不建立持久会话。人格提炼、渲染与迁移见 [使用指南](guide.md)。
+
+浏览器端使用 MoonBit 的 JavaScript 后端。`web/src/app.mbt` 组织页面和应用状态，`chat.mbt` 接收 NDJSON 增量，`library.mbt` 管理记忆。语音队列、字幕时间和表情分析分别位于 `player.mbt`、`captions.mbt` 和 `speech.mbt`。数字人使用 `portrait.mbt` 预处理扫描数据，`interaction.mbt` 更新视线、粒子交互与声波，`canvas.mbt` 支持没有 WebGL 的设备。Python 服务保留原有的 API、档案格式和本机数据目录。
+
+以下为 v0.1 初始方案，其中的历史会话、答复追踪与引用交互已由当前实现替代。
 
 ## 初始方案 v0.1
 

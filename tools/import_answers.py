@@ -5,7 +5,7 @@ import re
 import sys
 from urllib.parse import urlsplit
 
-import life
+from backend import life
 
 
 def import_publication(conn, record):

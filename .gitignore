@@ -50,3 +50,11 @@ sessions/
 /ORCA_DAILY.md
 /orca_daily.py
 /test_orca_daily.py
+
+# MoonBit and local browser tests
+/web/_build/
+/web/.mooncakes/
+/web/.moon/
+/web/coverage/
+/web/test-results/
+/web/dist/

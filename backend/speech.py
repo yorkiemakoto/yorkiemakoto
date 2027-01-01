@@ -3,7 +3,7 @@ import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 
-import life
+from backend import life
 
 
 def synthesize(config, endpoint, text):

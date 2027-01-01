@@ -1,10 +1,10 @@
 # Echo OS · 个人数字生命
 
-本机运行的中文对话与记忆服务。Python 3.9+，使用标准库、SQLite 和浏览器 Canvas，无需安装前端依赖。
+本机运行的中文对话与记忆服务。后端使用 Python 3.9+ 标准库和 SQLite，前端使用 MoonBit 编译为浏览器 ES 模块。运行前请安装 MoonBit SDK，无需安装 npm 包。
 
 ## Run locally
 
-Clone this repository and run the commands below with Python 3.9 or newer. Open [Echo](http://127.0.0.1:8765), then choose **记住一件事** to add your first memory. You can search locally without a key. For conversation and speech, enter your own DeepSeek API key in **模型设置**.
+Install Python 3.9+ and the [MoonBit SDK](https://www.moonbitlang.com/download/), then run the commands below. The launcher builds the browser client before starting the local server. Open [Echo](http://127.0.0.1:8765), then choose **记住一件事** to add your first memory. You can search locally without a key. For conversation and speech, enter your own DeepSeek API key in **模型设置**.
 
 A new installation starts with an empty archive. Only add material you are comfortable sharing with the model when cloud processing is enabled. Keep this server on your own machine.
 
@@ -17,6 +17,8 @@ git clone https://github.com/yorkiemakoto/yorkiemakoto.git
 cd yorkiemakoto
 python3 server.py
 ```
+
+启动器会依次从 PATH、`MOON_HOME/bin` 或默认的 `~/.moon/bin` 查找 `moon`。本项目已在 MoonBit 1.0.0-rc2 上验证。前端源码修改后运行 `make web`，刷新页面即可。
 
 打开 [意识终端](http://127.0.0.1:8765)。在「模型设置」输入 DeepSeek API key 和模型名，立即生效。也可在启动前设置环境变量（以下为 zsh）。
 
@@ -47,19 +49,44 @@ python3 server.py --port 8765
 
 菜单中的「我的人格」和数据目录下的 `agent/main/` 展示同一份派生视图。SOUL.md 记录有上下文的判断和取舍，VOICE.md 收录逐字校验的本人表达，LIFE.md 记录经历和近期自述。纠正原始记忆、确认候选或撤回材料后会重建这些视图。直接编辑派生文件会被重建覆盖，请通过记忆详情修订输入。
 
-`agent.py` 负责角色约定、人格提炼和可读文档。提炼从每篇生效自述中选代表片段，给最近更新的片段优先级，在长度预算内由模型归纳；每条归纳绑定原始记忆和版本。参考文章、待确认条目和已撤回内容不参与人格生成。仅本地自述可出现在本地文档中，云端使用单独过滤后的版本。离线或等待模型时先保留原话；连接成功后后台更新综合画像。
+`backend/agent.py` 负责角色约定、人格提炼和可读文档。提炼从每篇生效自述中选代表片段，给最近更新的片段优先级，在长度预算内由模型归纳；每条归纳绑定原始记忆和版本。参考文章、待确认条目和已撤回内容不参与人格生成。仅本地自述可出现在本地文档中，云端使用单独过滤后的版本。离线或等待模型时先保留原话；连接成功后后台更新综合画像。
 
 对话默认载入这三份人格内容；相关的细节按话题检索，无命中时允许纯聊天。上一轮离线检索内容不会传给云端；生效记忆变化后也会丢弃旧的对话上下文。模型输出直接作为台词显示。
 
+## 目录与开发
+
+| 目录 | 用途 |
+| --- | --- |
+| `backend/` | Python 服务、模型和语音适配、记忆事件与人格提炼 |
+| `web/src/` | MoonBit 应用状态、对话流、档案、语音队列、字幕和三维粒子运动 |
+| `web/browser/` | 浏览器接口，连接 DOM、Fetch、Web Audio、WebGL 和 Canvas |
+| `web/shaders/` | 粒子着色器和共用的指针交互计算 |
+| `web/public/` | 页面骨架、样式、图标、三维扫描与署名 |
+| `web/tests/` | 在 Node.js 中验证编译后的 ES 模块和浏览器适配代码 |
+| `tests/` | 使用临时数据库和模拟服务的 Python 集成测试 |
+| `tools/` | 前端构建和资料导入 |
+| `assets/` | GitHub 主页素材 |
+
+`python3 server.py` 调用 `tools/build_web.py` 进行增量编译，只把指定资源组装到 `web/dist/`。修改源码请编辑 `web/src/`、`web/browser/`、`web/public/` 或 `web/shaders/`。`web/_build/` 和 `web/dist/` 均为本地生成目录。单独托管静态文件无法提供对话、语音和记忆 API。
+
 ## 验证
 
-运行 `python3 -m unittest -v`，使用临时档案及模拟模型验证对话、出处、修订、迁移、重试、仅本地资料隔离和导入时的作者校验。使用 Node.js 18 或更高版本运行 `node --test test_voice.js test_pointer.js test_particles.js`，可离线验证分句、停顿、口型、暂停、重播、打断、错误恢复、指针交互，以及待机时各区域的粒子位移、落点连续性和语音响应。测试均不需要 API key。
+在仓库根目录执行 `make test`。测试需要 Node.js 18+、Python 和 MoonBit SDK，无需模型密钥。也可以分别执行以下命令。
+
+```sh
+python3 -m tools.build_web
+(cd web && moon test --target js)
+node --test web/tests/*.test.mjs
+python3 -m unittest -v
+```
+
+MoonBit 测试覆盖跨包流式数据、字幕分界、音节脉冲、减少动态效果和档案转义。Node.js 测试覆盖语音同步、暂停重播、打断、指针交互、粒子运动和口型。Python 测试覆盖本机服务、档案修订和恢复、资料隔离与来源校验。
 
 后续分身与虚拟世界设计见 [设计说明](design.md)。
 
 ## 数字人形象
 
-默认化身采用 Infinite-Realities 的 Lee Perry-Smith 三维扫描。此版本将表面按水平截线采样为粒子，并实时计算光照与视角。主页动画由同一模型和粒子渲染器生成。[模型来源](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [原始署名](../web/PORTRAIT-LICENSE.txt)
+默认化身采用 Infinite-Realities 的 Lee Perry-Smith 三维扫描。此版本将表面按水平截线采样为粒子，并实时计算光照与视角。主页动画由同一模型和粒子渲染器生成。[模型来源](https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/LeePerrySmith) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [原始署名](../web/public/PORTRAIT-LICENSE.txt)
 
 待机时，每颗粒子按自己的节奏起跳，落回后会改变下一跳的方向和高度。相邻粒子沿脸部表面一起起伏，轮廓和肩部的亮点可以飞得更远，眼睛和唇线附近的动作更轻。思考时额头的起伏增强，说话时波纹随重音从嘴边向外扩散。页面隐藏时暂停绘制。
 
@@ -69,4 +96,4 @@ python3 server.py --port 8765
 
 导入前通过环境变量 `LIFE_ZHIHU_PROFILE` 指定作者主页网址。旧档案可以继续使用已记录的主页。导入的正文会标记为允许云处理，请先确认你有权使用并愿意发送给所选模型。
 
-浏览器核实并展开的知乎回答和文章可以 JSON Lines 格式经标准输入投递给 `python3 import_answers.py`。每行提供作者主页 `author`、标题 `title`、原文链接 `url` 和正文 `text`。程序按作品类型和 ID 去重，遇到同 ID 不同正文会报告冲突。
+浏览器核实并展开的知乎回答和文章可以 JSON Lines 格式经标准输入投递给 `python3 -m tools.import_answers`。每行提供作者主页 `author`、标题 `title`、原文链接 `url` 和正文 `text`。程序按作品类型和 ID 去重，遇到同 ID 不同正文会报告冲突。

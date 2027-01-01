@@ -1,0 +1,163 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "yorkiemakoto/echo/src"
+
+// Values
+pub fn analyse(AudioBuffer, String) -> Clip?
+
+pub fn animate(Pose, Field, Double, Double, Bool, String, Bool, Double) -> Unit
+
+pub fn draw_fallback(FixedArray[Double], Scene, (Double, Double, Double, Int32, Bool) -> Unit) -> Unit
+
+pub fn edge(Double, Double, Double) -> Double
+
+pub fn is_pressed(Field) -> Bool
+
+pub fn mount(Browser, Device) -> Playback
+
+pub fn move_field(Field, Double, Double, Double) -> Unit
+
+pub fn new_field() -> Field
+
+pub fn new_pose() -> Pose
+
+pub fn phrases(String) -> FixedArray[Phrase]
+
+pub fn player(Device, (String) -> Unit, () -> Unit, (Int32, Motion) -> Unit) -> Playback
+
+pub fn prepare(FixedArray[Int32]) -> FixedArray[Double]
+
+pub fn press_field(Field, Double) -> Unit
+
+pub fn release_field(Field, Double) -> Unit
+
+pub fn sample_field(Field, Double, Double, Double, Double, Double, Double) -> Unit
+
+pub fn sample_particle(FixedArray[Double], Int32, Double, Double, Double, Grain) -> Unit
+
+pub fn sentence_end(String, Bool, Bool) -> Int32
+
+pub fn trail_points(() -> Double) -> FixedArray[Double]
+
+pub fn units(String) -> FixedArray[Word]
+
+// Errors
+
+// Types and methods
+pub(all) struct Anchor {
+  u : Double
+  v : Double
+  time : Double
+}
+
+#external
+pub type AudioBuffer
+
+#external
+pub type Browser
+
+pub(all) struct Clip {
+  buffer : AudioBuffer
+  frames : FixedArray[Motion]
+  phrases : FixedArray[Phrase]
+  first : Int32
+  last : Int32
+}
+
+#external
+pub type Device
+
+pub(all) struct Field {
+  mut u : Double
+  mut v : Double
+  mut inside : Bool
+  mut moved : Double
+  mut down : Double?
+  mut released : Double
+  mut charge : Double
+  mut origin_u : Double
+  mut origin_v : Double
+  focus : FixedArray[Double]
+  pulse : FixedArray[Double]
+  mut path : FixedArray[Anchor]
+}
+
+pub(all) struct Grain {
+  mut x : Double
+  mut y : Double
+  mut z : Double
+  mut glimmer : Double
+  mut airborne : Double
+  mut packet : Double
+}
+
+pub(all) struct Motion {
+  level : Double
+  open : Double
+  round : Double
+  air : Double
+}
+
+pub(all) struct Phrase {
+  text : String
+  weight : Double
+  starts : FixedArray[Int32]
+}
+
+pub(all) struct Playback {
+  unlock : () -> Unit
+  begin : () -> Unit
+  append : (String, Bool) -> Unit
+  pause : () -> Unit
+  reset : (Bool) -> Unit
+  replay : (String) -> Unit
+  sample : () -> Motion
+  phase : () -> String
+  caption : () -> String
+  queue : () -> FixedArray[Double]
+}
+
+pub(all) struct Pose {
+  mut yaw : Double
+  mut pitch : Double
+  mut speaking : Double
+  mut thinking : Double
+  mut blink : Double
+  mut last_peak : Double
+  mut last_level : Double
+  mut quiet : Double
+  mut accent_at : Double
+  mut accent : Double
+  launches : FixedArray[Double]
+  waves : FixedArray[Double]
+  gesture : FixedArray[Double]
+}
+
+pub(all) struct Scene {
+  w : Double
+  h : Double
+  r : Double
+  center : Double
+  time : Double
+  yaw : Double
+  pitch : Double
+  thinking : Double
+  speaking : Double
+  blink : Double
+  motion : Motion
+  field : Field
+  waves : FixedArray[Double]
+  gesture : FixedArray[Double]
+}
+
+pub(all) struct Word {
+  mut text : String
+  weight : Double
+  mut width : Double
+  mut penalty : Double
+  mut word_start : Bool
+  mut clause_end : Bool
+}
+
+// Type aliases
+
+// Traits
