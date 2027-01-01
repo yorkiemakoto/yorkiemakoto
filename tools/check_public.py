@@ -8,9 +8,10 @@ ORIGIN = "https://yorkie-echo.echo-public.workers.dev"
 
 
 def fetch(path, data=None):
-    req = urllib.request.Request(ORIGIN + path, data=data, headers={
-        "Origin": ORIGIN, "Content-Type": "application/json",
-    })
+    headers = {"User-Agent": "EchoHealth/1.0 (+https://github.com/yorkiemakoto/yorkiemakoto)"}
+    if data:
+        headers.update({"Origin": ORIGIN, "Content-Type": "application/json"})
+    req = urllib.request.Request(ORIGIN + path, data=data, headers=headers)
     with urllib.request.urlopen(req, timeout=15) as res:
         return res.read()
 
@@ -40,7 +41,9 @@ if __name__ == "__main__":
         try:
             check()
             break
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, TimeoutError) as err:
+            if isinstance(err, urllib.error.HTTPError):
+                print(err.code, err.headers.get("cf-ray"), err.read(120))
             if attempt == 2:
                 raise
             time.sleep(5)

@@ -7,6 +7,7 @@ on:
       - 'worker/**'
       - 'web/**'
       - 'tools/cloud.py'
+      - 'tools/check_public.py'
       - 'tools/build_web.py'
       - 'Makefile'
       - '.github/workflows/public.yml'
