@@ -39,16 +39,17 @@ async function visitor(request, secret) {
   const sign = async (data) =>
     btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, data))));
   const actor = await sign(bytes(day, request.headers.get('CF-Connecting-IP') || 'local'));
-  const ticket = (q, a) => bytes(actor, model, q, a);
+  const ticket = (q, a, kind) => bytes(actor, kind, q, a);
   return {
     actor, day,
-    issue: (q, a) => sign(ticket(q, a)),
-    async valid(turn) {
-      if (turn?.model !== model || typeof turn.answer !== 'string' ||
+    issue: (q, a, kind = model) => sign(ticket(q, a, kind)),
+    async valid(turn, action) {
+      const clip = action === 'speech' && turn?.model === 'speech';
+      if ((!clip && turn?.model !== model) || typeof turn.answer !== 'string' ||
           typeof turn.question !== 'string' || typeof turn.revision !== 'string' ||
           !/^[a-zA-Z0-9+/]{43}=$/.test(turn.revision)) return false;
       const sig = Uint8Array.from(atob(turn.revision), c => c.charCodeAt(0));
-      return crypto.subtle.verify('HMAC', key, sig, ticket(turn.question, turn.answer));
+      return crypto.subtle.verify('HMAC', key, sig, ticket(turn.question, turn.answer, turn.model));
     },
   };
 }
@@ -82,7 +83,7 @@ function deepseek(path, token, body) {
 // SSE may split a multibyte character, or carry several events in one chunk.
 async function* generate(upstream, user, text) {
   const decoder = new TextDecoder();
-  let pending = '', answer = '';
+  let pending = '', answer = '', signed = 0;
   try {
     yield line({ cloud: true });
     for await (const chunk of upstream) {
@@ -101,6 +102,14 @@ async function* generate(upstream, user, text) {
         if (typeof delta === 'string' && delta) {
           answer += delta;
           yield line({ delta });
+          // Let the player queue finished phrases while the model is still
+          // writing. A partial reply never authorizes follow-up context.
+          const length = answer.length - signed;
+          if (length >= 151 || /[。！？!?；;\n]/u.test(delta) ||
+              (length >= 17 && /[，,:：、.]/u.test(delta))) {
+            yield line({ speech: await user.issue(text, answer, 'speech') });
+            signed = answer.length;
+          }
         }
       }
     }
@@ -138,7 +147,7 @@ async function handle(request, env) {
   if (!text || text.length > 600) return error(400, '请输入 1 至 600 字');
   if (!env.PRIVACY_KEY) return error(503, '服务正在启动');
   const user = await visitor(request, env.PRIVACY_KEY);
-  const prev = await user.valid(data.previous) ? data.previous : null;
+  const prev = await user.valid(data.previous, action) ? data.previous : null;
   const limit = error(429, '今日额度已用完，明天再聊吧（北京时间零点刷新）');
   if (action === 'speech') {
     if (!token || !prev?.answer.includes(text)) return error(403, '只能朗读本轮回复');

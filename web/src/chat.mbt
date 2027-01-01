@@ -7,6 +7,7 @@ priv struct Conversation {
   mut answer : String
   mut previous : Json
   mut busy : Bool
+  mut voiced : Int32
   mut speaking : Bool
   mut replayable : Bool
   mut pending : String
@@ -20,6 +21,7 @@ fn conversation() -> Conversation {
     answer: "",
     previous: @json.null,
     busy: false,
+    voiced: 0,
     speaking: false,
     replayable: false,
     pending: "",
@@ -103,7 +105,7 @@ fn App::chat(self : App) -> Unit {
   }
   content("presenceText", label)
   attr("hero", "data-state", phase)
-  hide("voice", public_site() || !self.state.tts)
+  hide("voice", !self.state.tts)
   if get_attr("voice", "data-enabled") != self.enabled.to_string() {
     attr("voice", "data-enabled", self.enabled.to_string())
     attr("voice", "aria-pressed", self.enabled.to_string())
@@ -119,9 +121,9 @@ fn App::chat(self : App) -> Unit {
     html(
       "voice",
       if self.enabled {
-        icon("volume") + "朗读开"
+        icon("volume") + (if public_site() { "" } else { "朗读开" })
       } else {
-        icon("muted") + "朗读关"
+        icon("muted") + (if public_site() { "" } else { "朗读关" })
       },
     )
   }
@@ -129,13 +131,13 @@ fn App::chat(self : App) -> Unit {
   hide("pause", !paused && phase != "speaking")
   if visible("pause") && get_attr("pause", "data-phase") != phase {
     attr("pause", "data-phase", phase)
+    let command = if paused { "继续" } else { "暂停" }
+    attr("pause", "aria-label", command)
+    attr("pause", "title", command)
     html(
       "pause",
-      if paused {
-        icon("play") + "继续"
-      } else {
-        icon("pause") + "暂停"
-      },
+      icon(if paused { "play" } else { "pause" }) +
+      (if public_site() { "" } else { command }),
     )
   }
   hide("replay", t.busy || synced || !self.state.tts || !t.replayable)
@@ -204,10 +206,22 @@ fn App::packet(self : App, line : StringView) -> Unit {
       if (v.phase)() == "idle" {
         self.chat()
       }
-      if t.speaking {
+      if t.speaking && !public_site() {
         (v.append)(delta, false)
       }
     }
+    { "speech": String(signature), .. } =>
+      if public_site() && t.speaking {
+        let clip : Json = {
+          "question": t.question,
+          "answer": t.answer,
+          "model": "speech",
+          "revision": signature,
+        }
+        self.device.authorize(clip.stringify())
+        (v.append)(t.answer[t.voiced:].to_owned(), false)
+        t.voiced = t.answer.length()
+      }
     { "done": true, "model": String(model), "revision": String(revision), .. } => {
       t.previous = {
         "question": t.question,
@@ -221,7 +235,12 @@ fn App::packet(self : App, line : StringView) -> Unit {
       t.replayable = model != "local"
       t.busy = false
       if t.speaking {
-        (v.append)("", true)
+        let rest = if public_site() {
+          t.answer[t.voiced:].to_owned()
+        } else {
+          ""
+        }
+        (v.append)(rest, true)
       }
       self.chat()
     }
@@ -247,6 +266,7 @@ fn App::send(self : App, text : String) -> Unit {
   self.ui.transition(false)
   t.question = text
   t.answer = ""
+  t.voiced = 0
   t.pending = ""
   t.busy = true
   t.speaking = false

@@ -100,3 +100,36 @@ test('split UTF-8 SSE, signed context and speech of an approved clip only', asyn
   assert.equal((await request(speech, { text: '你好', previous })).status, 403);
   assert.equal(sent.length, 3);
 });
+
+test('a streamed phrase can be spoken before completion but cannot supply chat context', async (t) => {
+  const { request } = fixture(true);
+  let finish;
+  let messages;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (url.endsWith('/tts')) return new Response(new Uint8Array([0, 0]));
+    messages = JSON.parse(init.body).messages;
+    const encoder = new TextEncoder();
+    return new Response(new ReadableStream({ start(controller) {
+      controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"嗨。"}}]}\n\n'));
+      finish = () => {
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.close();
+      };
+    } }));
+  });
+  const text = '你好';
+  const reader = (await request(ask, { text })).body.getReader();
+  const packet = async () => JSON.parse(new TextDecoder().decode((await reader.read()).value));
+  assert.ok((await packet()).cloud);
+  const answer = (await packet()).delta;
+  const previous = { question: text, answer, model: 'speech', revision: (await packet()).speech };
+  assert.equal((await request('/api/speech', { text: answer, previous })).status, 200);
+  assert.equal((await request('/api/speech', { text: '改写', previous })).status, 403);
+  finish();
+  assert.ok((await packet()).done);
+  await reader.cancel();
+  const next = await request(ask, { text: '继续', previous });
+  assert.equal(messages.length, 2);
+  finish();
+  await next.text();
+});

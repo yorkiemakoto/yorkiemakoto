@@ -80,19 +80,11 @@ fn App::refresh(self : App, done : () -> Unit) -> Unit {
 fn App::render(self : App) -> Unit {
   if public_site() {
     content(
-      "mode",
-      if self.state.connected {
-        "DeepSeek"
-      } else {
-        "预设问答"
-      },
-    )
-    content(
       "notice",
       if self.state.connected {
-        "对话由 DeepSeek 处理，请勿输入隐私信息"
+        "对话和朗读由 DeepSeek 提供。本站不保存聊天记录，请勿输入隐私信息。"
       } else {
-        "试试问我关于 Echo、粒子或 MoonBit 的问题"
+        "当前为预设问答，可以聊聊 Echo、粒子和 MoonBit。"
       },
     )
     self.chat()
@@ -146,7 +138,7 @@ fn App::navigate(self : App, page : Page) -> Unit {
 
 ///|
 fn App::action(self : App, key : String, arg : String) -> Unit {
-  if public_site() && key != "pause" && key != "replay" {
+  if public_site() && key != "pause" && key != "replay" && key != "voice" {
     return
   }
   let v = self.voice
@@ -165,9 +157,15 @@ fn App::action(self : App, key : String, arg : String) -> Unit {
     "voice" => {
       self.enabled = !self.enabled
       save_preference(self.enabled)
+      self.turn.speaking = false
       (v.reset)(false)
       if self.enabled {
         (v.unlock)()
+        if public_site() && self.turn.busy {
+          self.turn.speaking = true
+          self.turn.voiced = 0
+          (v.begin)()
+        }
       }
       self.chat()
     }
@@ -307,7 +305,7 @@ pub fn mount(ui : Browser, device : Device) -> Playback {
     limit: 50,
     material: "",
     editing: None,
-    enabled: !public_site() && preference(),
+    enabled: preference(),
     turn: conversation(),
   }
   update = fn() { app.chat() }
